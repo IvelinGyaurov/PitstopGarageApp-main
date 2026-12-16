@@ -1,0 +1,30 @@
+
+services:
+  pitstop-parts:
+    build:
+      context: ../pitstop-parts
+      dockerfile: Dockerfile
+    container_name: pitstop-parts
+    ports:
+      - "8081:8081"
+    environment:
+      DB_URL: jdbc:mysql://host.docker.internal:3306/pitstop_parts?createDatabaseIfNotExist=true
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    restart: unless-stopped
+
+  pitstop-garage:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pitstop-garage
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://host.docker.internal:3306/pitstop_garage?createDatabaseIfNotExist=true
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      PITSTOP_PARTS_URL: http://pitstop-parts:8081
+    depends_on:
+      - pitstop-parts
+    restart: unless-stopped
