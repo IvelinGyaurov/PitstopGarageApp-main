@@ -1,6 +1,25 @@
 
 services:
+  mysql:
+    image: mysql:8.0
+    container_name: pitstop-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   pitstop-parts:
+    image: pitstop-parts:latest
     build:
       context: ../pitstop-parts
       dockerfile: Dockerfile
@@ -8,12 +27,16 @@ services:
     ports:
       - "8081:8081"
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/pitstop_parts?createDatabaseIfNotExist=true
+      DB_URL: jdbc:mysql://mysql:3306/pitstop_parts?createDatabaseIfNotExist=true
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
     restart: unless-stopped
 
   pitstop-garage:
+    image: pitstop-garage:latest
     build:
       context: .
       dockerfile: Dockerfile
@@ -21,10 +44,16 @@ services:
     ports:
       - "8080:8080"
     environment:
-      DB_URL: jdbc:mysql://host.docker.internal:3306/pitstop_garage?createDatabaseIfNotExist=true
+      DB_URL: jdbc:mysql://mysql:3306/pitstop_garage?createDatabaseIfNotExist=true
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       PITSTOP_PARTS_URL: http://pitstop-parts:8081
     depends_on:
-      - pitstop-parts
+      mysql:
+        condition: service_healthy
+      pitstop-parts:
+        condition: service_started
     restart: unless-stopped
+
+volumes:
+  mysql_data:
